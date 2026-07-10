@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pensum Visual</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+  :root{
+    --bg:#0b0e17; --sidebar:#0e1220; --surface:#141827; --surface-2:#1b2033;
+    --line:#242a3d; --text:#eef0f6; --muted:#8b8fa3; --muted-2:#5c6079;
+    --accent:#7c6cf0; --accent-2:#9b8cff; --accent-dim:#2a2450;
+    --green:#3ecf8e; --green-dim:#153328;
+    --amber:#f0a94e; --amber-dim:#3a2c14;
+    --blue:#5a9bf0; --blue-dim:#16283f;
+    --pink:#e4679e; --pink-dim:#3a1c2c;
+    --radius:14px; --radius-sm:10px;
+  }
+  body.light{
+    --bg:#f4f5fa; --sidebar:#ffffff; --surface:#ffffff; --surface-2:#f4f5fa;
+    --line:#e3e5ef; --text:#1c1f2b; --muted:#6b6f85; --muted-2:#9498ab;
+    --accent-dim:#ece9ff;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;}
+  ::selection{background:var(--accent-dim);}
+  a,button,select,input,textarea{font-family:inherit;}
+  .app{display:flex;min-height:100vh;}
+
+  /* Sidebar */
+  .sidebar{
+    width:250px;flex:0 0 auto;background:var(--sidebar);border-right:1px solid var(--line);
+    padding:20px 16px;position:sticky;top:0;height:100vh;overflow-y:auto;
+  }
+  .brand{display:flex;align-items:center;gap:10px;padding:4px 6px 22px;}
+  .brand .mark{
+    width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,var(--accent),var(--accent-2));
+    display:flex;align-items:center;justify-content:center;font-size:17px;flex:0 0 auto;
+  }
+  .brand .names{line-height:1.25;}
+  .brand .n1{font-weight:700;font-size:15px;}
+  .brand .n2{font-size:11.5px;color:var(--muted);}
+  nav.navlist{display:flex;flex-direction:column;gap:2px;margin-bottom:18px;}
+  .navitem{
+    display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:9px;
+    color:var(--muted);font-size:13.5px;font-weight:500;cursor:pointer;border:none;background:none;
+    text-align:left;width:100%;
+  }
+  .navitem svg{flex:0 0 auto;opacity:.85;}
+  .navitem:hover{background:var(--surface-2);color:var(--text);}
+  .navitem.active{background:var(--accent);color:#fff;}
+  .navitem.active svg{opacity:1;}
+
+  .side-card{
+    background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+    padding:16px;margin-bottom:14px;
+  }
+  .side-card h4{margin:0 0 12px;font-size:12.5px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em;}
+  .ring-wrap{display:flex;flex-direction:column;align-items:center;}
+  .ring-pct{font-family:'IBM Plex Mono',monospace;font-size:20px;font-weight:700;}
+  .ring-sub{font-size:11.5px;color:var(--muted);margin-top:2px;text-align:center;}
+  .legend{display:flex;flex-direction:column;gap:8px;}
+  .legend .li{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);}
+  .legend .dot{width:9px;height:9px;border-radius:50%;flex:0 0 auto;}
+  .note-card{font-size:12px;color:var(--muted);line-height:1.5;}
+
+  /* Main */
+  .main{flex:1;min-width:0;}
+  .topbar{
+    display:flex;align-items:center;justify-content:space-between;gap:14px;
+    padding:16px 28px;border-bottom:1px solid var(--line);background:var(--bg);
+    position:sticky;top:0;z-index:20;flex-wrap:wrap;
+  }
+  .plan-select{
+    background:var(--surface);border:1px solid var(--line);color:var(--text);
+    padding:9px 14px;border-radius:10px;font-size:13.5px;font-weight:500;cursor:pointer;
+  }
+  .top-actions{display:flex;align-items:center;gap:10px;}
+  .theme-toggle{
+    background:var(--surface);border:1px solid var(--line);border-radius:999px;
+    padding:8px 12px;cursor:pointer;color:var(--muted);font-size:13px;display:flex;align-items:center;gap:6px;
+  }
+  .btn{
+    font-size:13px;font-weight:600;padding:9px 15px;border-radius:10px;border:1px solid var(--line);
+    background:var(--surface);color:var(--text);cursor:pointer;white-space:nowrap;
+  }
+  .btn:hover{border-color:var(--accent);}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;}
+  .btn.primary:hover{background:var(--accent-2);}
+  .btn.danger{color:var(--pink);}
+  .btn.ghost{background:transparent;}
+  .btn.sm{padding:6px 11px;font-size:12px;}
+
+  .page{padding:26px 28px 60px;max-width:1400px;}
+  .page-hidden{display:none;}
+  h1.page-title{font-size:26px;font-weight:800;margin:0 0 6px;}
+  p.page-sub{color:var(--muted);font-size:14px;margin:0 0 22px;max-width:640px;line-height:1.5;}
+
+  /* Stat cards */
+  .stat-row{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-bottom:20px;}
+  .stat-card{
+    background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px;
+  }
+  .stat-card .top{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12.5px;font-weight:600;margin-bottom:10px;}
+  .stat-card .num{font-family:'IBM Plex Mono',monospace;font-size:26px;font-weight:700;}
+  .stat-card .lbl{font-size:11.5px;color:var(--muted-2);margin-top:2px;}
+  .stat-card.aprobada .num{color:var(--green);}
+  .stat-card.cursando .num{color:var(--amber);}
+  .stat-card.proxima .num{color:var(--blue);}
+  .stat-card.pendiente .num{color:var(--pink);}
+
+  .actions-row{display:flex;gap:10px;margin-bottom:20px;flex-wrap:wrap;}
+
+  .search-row{display:flex;gap:10px;margin-bottom:20px;flex-wrap:wrap;}
+  .search-row input, .search-row select{
+    background:var(--surface);border:1px solid var(--line);color:var(--text);
+    border-radius:10px;padding:10px 14px;font-size:13.5px;
+  }
+  .search-row input{flex:1;min-width:200px;}
+
+  .section-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:10px;}
+  .section-head h2{font-size:17px;font-weight:700;margin:0;}
+  .view-toggle{display:flex;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:3px;}
+  .view-toggle button{background:none;border:none;color:var(--muted);font-size:12.5px;font-weight:600;padding:6px 12px;border-radius:8px;cursor:pointer;}
+  .view-toggle button.active{background:var(--accent);color:#fff;}
+
+  /* Kanban malla */
+  .malla-board{display:flex;gap:14px;overflow-x:auto;padding-bottom:8px;margin-bottom:26px;}
+  .sem-col{flex:0 0 220px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px;}
+  .sem-col h3{font-size:14px;font-weight:700;margin:0 0 12px;display:flex;justify-content:space-between;align-items:center;}
+  .sem-col .credits-total{font-size:11px;color:var(--muted);text-align:center;margin-top:10px;font-family:'IBM Plex Mono',monospace;}
+  .mcard{
+    background:var(--surface-2);border:1px solid var(--line);border-left:3px solid var(--muted-2);
+    border-radius:9px;padding:9px 11px;margin-bottom:9px;cursor:pointer;transition:border-color .15s;
+  }
+  .mcard:hover{border-color:var(--accent);}
+  .mcard.aprobada{border-left-color:var(--green);}
+  .mcard.cursando{border-left-color:var(--amber);}
+  .mcard.proxima{border-left-color:var(--blue);}
+  .mcard.bloqueada{border-left-color:var(--pink);}
+  .mcard .code{font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--muted);display:flex;justify-content:space-between;}
+  .mcard .name{font-size:12.5px;font-weight:500;margin-top:3px;line-height:1.3;}
+
+  /* List view (materias page + malla list) */
+  .mlist{border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;background:var(--surface);margin-bottom:24px;}
+  .mrow{
+    display:grid;grid-template-columns:16px 90px 1fr 70px 70px 130px 68px 30px 30px;
+    align-items:center;gap:8px;padding:11px 14px;border-top:1px solid var(--line);
+  }
+  .mrow.head{
+    background:var(--surface-2);color:var(--muted);font-size:11px;font-weight:600;text-transform:uppercase;
+    letter-spacing:.03em;border-top:none;
+  }
+  .mrow:not(.head):hover{background:var(--surface-2);}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--muted-2);}
+  .dot.aprobada{background:var(--green);}
+  .dot.cursando{background:var(--amber);}
+  .dot.proxima{background:var(--blue);}
+  .dot.bloqueada{background:var(--pink);}
+  .cell-code{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--muted);}
+  .cell-name{font-size:13.5px;}
+  .cell-name .prereq-tag{display:block;font-size:10.5px;color:var(--muted-2);margin-top:2px;}
+  .cell-credits, .cell-sem{font-family:'IBM Plex Mono',monospace;font-size:12.5px;color:var(--muted);text-align:center;}
+  select.status-select{
+    width:100%;font-size:12px;padding:6px 8px;border-radius:999px;font-weight:600;text-align:center;
+    text-align-last:center;appearance:none;-webkit-appearance:none;border:1px solid var(--line);cursor:pointer;
+  }
+  input.grade-input{
+    width:56px;font-size:12px;padding:6px 7px;border-radius:8px;border:1px solid var(--line);
+    background:var(--surface-2);color:var(--text);text-align:center;
+  }
+  input.grade-input::placeholder{color:var(--muted-2);}
+  .status-grade-wrap{display:flex;gap:6px;align-items:center;}
+  select.status-select.pendiente{background:var(--blue-dim);color:var(--blue);}
+  select.status-select.proxima{background:var(--blue-dim);color:var(--blue);}
+  select.status-select.cursando{background:var(--amber-dim);color:var(--amber);}
+  select.status-select.aprobada{background:var(--green-dim);color:var(--green);}
+  .icon-btn{background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px;padding:4px;}
+  .icon-btn:hover{color:var(--text);}
+  .icon-btn.del:hover{color:var(--pink);}
+
+  /* Two column dashboard row */
+  .dash-row{display:grid;grid-template-columns:1.1fr 1fr;gap:16px;margin-bottom:20px;}
+  .panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px;}
+  .panel h3{font-size:14.5px;font-weight:700;margin:0 0 14px;}
+  .unlock-item{
+    display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-top:1px solid var(--line);font-size:13px;
+  }
+  .unlock-item:first-child{border-top:none;}
+  .unlock-item .code{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted);}
+  .empty-mini{color:var(--muted-2);font-size:13px;text-align:center;padding:26px 10px;}
+
+  .donut-wrap{display:flex;align-items:center;gap:18px;margin-bottom:14px;}
+  .donut-legend{display:flex;flex-direction:column;gap:8px;font-size:12.5px;flex:1;}
+  .donut-legend .row{display:flex;justify-content:space-between;color:var(--muted);}
+  .donut-legend .row b{color:var(--text);}
+  .mini-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .mini-stat{background:var(--surface-2);border-radius:10px;padding:11px 13px;}
+  .mini-stat .n{font-family:'IBM Plex Mono',monospace;font-weight:700;font-size:17px;}
+  .mini-stat .l{font-size:11px;color:var(--muted);margin-top:2px;}
+
+  /* Simulator */
+  .sim-controls{display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap;margin-bottom:18px;}
+  .sim-field label{font-size:12px;color:var(--muted);display:block;margin-bottom:6px;}
+  .sim-field input{width:120px;background:var(--surface-2);border:1px solid var(--line);color:var(--text);
+    padding:9px 12px;border-radius:9px;font-size:14px;}
+  .sim-result{background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-bottom:16px;}
+  .sim-result .big{font-family:'IBM Plex Mono',monospace;font-size:22px;font-weight:700;color:var(--accent-2);}
+
+  /* Empty state */
+  .empty{background:var(--surface);border:1px dashed var(--line);border-radius:var(--radius);padding:50px 30px;text-align:center;}
+  .empty h2{font-size:19px;font-weight:700;margin:0 0 10px;}
+  .empty p{color:var(--muted);font-size:14px;max-width:440px;margin:0 auto 20px;line-height:1.55;}
+  .empty .actions-row{justify-content:center;}
+
+  /* Modal */
+  .overlay{position:fixed;inset:0;background:rgba(6,7,12,.72);display:none;align-items:flex-start;justify-content:center;padding:40px 16px;z-index:100;overflow-y:auto;}
+  .overlay.open{display:flex;}
+  .modal{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);max-width:560px;width:100%;padding:26px;position:relative;}
+  .modal h2{font-size:19px;font-weight:700;margin:0 0 6px;}
+  .modal p.hint{color:var(--muted);font-size:13px;margin:0 0 16px;line-height:1.5;}
+  .modal textarea{width:100%;min-height:140px;resize:vertical;font-family:'IBM Plex Mono',monospace;font-size:12px;line-height:1.5;
+    background:var(--surface-2);border:1px solid var(--line);color:var(--text);border-radius:9px;padding:10px;}
+  .modal .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;}
+  .modal label{font-size:11.5px;color:var(--muted);display:block;margin-bottom:5px;}
+  .modal .field-input{width:100%;background:var(--surface-2);border:1px solid var(--line);color:var(--text);
+    border-radius:9px;padding:9px 11px;font-size:13.5px;}
+  .modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px;}
+  .modal input[type="file"]{width:100%;font-size:13px;color:var(--muted);padding:10px;border:1px dashed var(--line);border-radius:10px;background:var(--surface-2);}
+  .close-x{position:absolute;top:16px;right:18px;background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer;}
+  .tabs{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap;}
+  .tab-btn{flex:1;min-width:100px;padding:9px;border-radius:9px;border:1px solid var(--line);background:var(--surface-2);color:var(--muted);font-size:12.5px;font-weight:600;cursor:pointer;}
+  .tab-btn.active{background:var(--accent-dim);color:var(--accent-2);border-color:var(--accent);}
+  .tab-pane{display:none;}
+  .tab-pane.active{display:block;}
+
+  @media print{
+    .sidebar,.topbar,.actions-row,.search-row,.dash-row,#page-title-wrap p{display:none !important;}
+    .page{padding:0;max-width:none;}
+    body{background:#fff;color:#000;}
+  }
+
+  @media (max-width:900px){
+    .stat-row{grid-template-columns:repeat(2,1fr);}
+    .dash-row{grid-template-columns:1fr;}
+  }
+  @media (max-width:760px){
+    .sidebar{position:fixed;left:0;top:0;bottom:0;z-index:60;transform:translateX(-100%);transition:transform .2s;width:230px;}
+    .sidebar.open{transform:translateX(0);}
+    .menu-btn{display:flex;}
+    .page{padding:18px 14px 60px;}
+    .topbar{padding:12px 14px;}
+    .stat-row{grid-template-columns:repeat(2,1fr);gap:10px;}
+    .stat-card{padding:12px;}
+    .stat-card .num{font-size:20px;}
+    .mrow{grid-template-columns:12px 1fr 30px;grid-template-areas:"dot name del2" "dot meta meta";row-gap:6px;padding:10px 12px;}
+    .mrow.head{display:none;}
+    .cell-code{display:none;}
+    .cell-credits{display:none;}
+    .cell-sem{grid-area:meta;text-align:left;}
+    .dot{grid-area:dot;}
+    .cell-name{grid-area:name;}
+    .status-grade-wrap{grid-area:meta;width:auto;justify-self:start;display:flex;gap:6px;align-items:center;}
+    select.status-select{width:auto;}
+    .icon-btn.del{grid-area:del2;}
+    .icon-btn.edit{display:none;}
+    .malla-board{gap:10px;}
+    .sem-col{flex:0 0 190px;}
+  }
+  .menu-btn{display:none;background:var(--surface);border:1px solid var(--line);color:var(--text);border-radius:9px;padding:8px 10px;cursor:pointer;}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="mark">⚓</div>
+      <div class="names">
+        <div class="n1" id="brandTitle">Pensum Visual</div>
+        <div class="n2" id="brandSub">Tu carrera</div>
+      </div>
+    </div>
+    <nav class="navlist" id="navlist"></nav>
+
+    <div class="side-card">
+      <h4>Tu progreso</h4>
+      <div class="ring-wrap">
+        <svg width="96" height="96" viewBox="0 0 96 96" style="transform:rotate(-90deg);">
+          <circle cx="48" cy="48" r="40" fill="none" stroke="var(--surface-2)" stroke-width="8"/>
+          <circle id="sideRing" cx="48" cy="48" r="40" fill="none" stroke="var(--accent)" stroke-width="8" stroke-linecap="round"/>
+        </svg>
+        <div class="ring-pct" id="sidePct" style="margin-top:-64px;">0%</div>
+        <div class="ring-sub" id="sideSub" style="margin-top:34px;">0 / 0 materias aprobadas</div>
+      </div>
+    </div>
+
+    <div class="side-card">
+      <h4>Leyenda de estados</h4>
+      <div class="legend">
+        <div class="li"><span class="dot aprobada"></span> Aprobada</div>
+        <div class="li"><span class="dot cursando"></span> Cursando</div>
+        <div class="li"><span class="dot proxima"></span> Próxima / Pendiente</div>
+        <div class="li"><span class="dot bloqueada"></span> Bloqueada (prerrequisito)</div>
+      </div>
+    </div>
+
+    <div class="side-card note-card">
+      Los datos se guardan solo en tu navegador. Nada se envía a ningún servidor.
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <button class="menu-btn" id="menuBtn">☰</button>
+        <input class="plan-select" id="planTitleInput" value="Mi pensum">
+      </div>
+      <div class="top-actions">
+        <button class="theme-toggle" id="themeToggle">🌙 Oscuro</button>
+        <button class="btn danger" id="btnReset">Reiniciar estados</button>
+      </div>
+    </div>
+
+    <!-- RESUMEN -->
+    <section class="page" data-page="resumen">
+      <h1 class="page-title">Pensum visual</h1>
+      <p class="page-sub">Marca qué ya cursaste, qué estás cursando y qué planeas tomar próximamente.</p>
+      <div class="stat-row" id="statRow"></div>
+      <div class="actions-row">
+        <button class="btn primary" id="btnExport1">⤴ Exportar progreso</button>
+        <button class="btn" id="btnImport1">⤵ Importar / Cargar pensum</button>
+        <button class="btn" id="btnPrint">🖨 Imprimir malla</button>
+      </div>
+      <div class="search-row">
+        <input id="searchBox1" placeholder="Buscar por nombre, código o prerrequisito…">
+        <select id="filterStatus1">
+          <option value="all">Todas las materias</option>
+          <option value="pendiente">Pendientes</option>
+          <option value="proxima">Próximas</option>
+          <option value="cursando">Cursando</option>
+          <option value="aprobada">Aprobadas</option>
+          <option value="bloqueada">Bloqueadas</option>
+        </select>
+      </div>
+      <div class="section-head"><h2>Malla curricular</h2></div>
+      <div id="mallaBoard1"></div>
+      <div class="dash-row">
+        <div class="panel">
+          <h3>Próximas materias que puedes cursar</h3>
+          <div id="unlockList"></div>
+        </div>
+        <div class="panel">
+          <h3>Estadísticas generales</h3>
+          <div id="statsPanelMini"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MALLA -->
+    <section class="page page-hidden" data-page="malla">
+      <h1 class="page-title">Malla curricular</h1>
+      <p class="page-sub">Vista completa por cuatrimestre. Haz clic en una materia para editarla.</p>
+      <div class="section-head">
+        <h2>&nbsp;</h2>
+        <div class="view-toggle">
+          <button class="active" id="btnViewBoard">Vista malla</button>
+          <button id="btnViewList">Vista lista</button>
+        </div>
+      </div>
+      <div id="mallaBoard2"></div>
+      <div id="mallaList2"></div>
+    </section>
+
+    <!-- SIMULADOR -->
+    <section class="page page-hidden" data-page="simulador">
+      <h1 class="page-title">Planificador / Simulador de plan</h1>
+      <p class="page-sub">Estima cuánto te falta según cuántas materias planeas cursar por cuatrimestre.</p>
+      <div class="sim-controls">
+        <div class="sim-field">
+          <label>Materias por cuatrimestre</label>
+          <input type="number" id="simRate" min="1" value="5">
+        </div>
+        <button class="btn primary" id="btnSim">Simular</button>
+      </div>
+      <div class="sim-result" id="simResult"></div>
+      <div id="simBreakdown"></div>
+    </section>
+
+    <!-- MATERIAS -->
+    <section class="page page-hidden" data-page="materias">
+      <h1 class="page-title">Materias</h1>
+      <p class="page-sub">Agrega, edita o elimina materias de tu pensum.</p>
+      <div class="actions-row">
+        <button class="btn primary" id="btnAddSubject">+ Nueva materia</button>
+      </div>
+      <div class="search-row">
+        <input id="searchBox2" placeholder="Buscar por nombre o código…">
+      </div>
+      <div id="materiasList"></div>
+    </section>
+
+    <!-- PRERREQUISITOS -->
+    <section class="page page-hidden" data-page="prereq">
+      <h1 class="page-title">Prerrequisitos</h1>
+      <p class="page-sub">Qué materia depende de cuál. Edita los prerrequisitos desde "Materias".</p>
+      <div id="prereqList"></div>
+    </section>
+
+    <!-- STATS -->
+    <section class="page page-hidden" data-page="stats">
+      <h1 class="page-title">Estadísticas</h1>
+      <p class="page-sub">Tu avance general y por cuatrimestre.</p>
+      <div id="statsFull"></div>
+    </section>
+
+    <!-- IO -->
+    <section class="page page-hidden" data-page="io">
+      <h1 class="page-title">Exportar / Importar</h1>
+      <p class="page-sub">Respalda tu progreso o comparte tu pensum con alguien más.</p>
+      <div class="actions-row">
+        <button class="btn primary" id="btnExport2">⤴ Exportar progreso (JSON)</button>
+      </div>
+      <div class="panel" style="max-width:640px;">
+        <div class="tabs">
+          <button class="tab-btn active" data-tab="paste">Pegar texto</button>
+          <button class="tab-btn" data-tab="pdf">Subir PDF</button>
+          <button class="tab-btn" data-tab="file">Importar JSON</button>
+          <button class="tab-btn" data-tab="demo">Usar ejemplo</button>
+        </div>
+        <div class="tab-pane active" data-pane="paste">
+          <p class="hint">Un renglón por materia: <em>Cuatrimestre; Código; Nombre; Créditos; Prerrequisitos(coma)</em></p>
+          <textarea id="pasteArea" placeholder="1; MAT-101; Matemática I; 3;
+2; MAT-102; Matemática II; 3; MAT-101"></textarea>
+          <div class="modal-actions"><button class="btn primary" id="btnPasteLoad">Agregar materias</button></div>
+        </div>
+        <div class="tab-pane" data-pane="pdf">
+          <p class="hint">Sube el PDF de tu pensum. Se extrae el texto e intenta detectar código, nombre, créditos y cuatrimestre. Revisa el resultado en "Pegar texto" antes de confirmar.</p>
+          <input type="file" id="pdfInput" accept="application/pdf">
+          <p class="hint" id="pdfStatus" style="margin-top:10px;"></p>
+        </div>
+        <div class="tab-pane" data-pane="file">
+          <input type="file" id="fileInput" accept="application/json">
+        </div>
+        <div class="tab-pane" data-pane="demo">
+          <p class="hint">Carga un pensum de ejemplo para ver cómo funciona la herramienta.</p>
+          <div class="modal-actions"><button class="btn primary" id="btnDemoLoad">Cargar ejemplo</button></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="page page-hidden" data-page="settings">
+      <h1 class="page-title">Ajustes</h1>
+      <p class="page-sub">Preferencias generales.</p>
+      <div class="panel" style="max-width:480px;">
+        <h3>Nombre del plan</h3>
+        <input class="field-input" id="settingsTitle" style="width:100%;margin-bottom:16px;">
+        <h3>Datos</h3>
+        <p class="hint">Esto borra todas las materias y el progreso guardado en este navegador.</p>
+        <button class="btn danger" id="btnResetAll">Borrar todo</button>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- Add / edit subject modal -->
+<div class="overlay" id="addOverlay">
+  <div class="modal">
+    <button class="close-x" data-close>✕</button>
+    <h2 id="subjModalTitle">Agregar materia</h2>
+    <div class="grid2">
+      <div><label>Código</label><input class="field-input" id="f_code" placeholder="ADM-101"></div>
+      <div><label>Créditos</label><input class="field-input" id="f_credits" type="number" min="0" placeholder="4"></div>
+    </div>
+    <div class="grid2">
+      <div><label>Nombre</label><input class="field-input" id="f_name" placeholder="Introducción a la Administración"></div>
+      <div><label>Cuatrimestre</label><input class="field-input" id="f_sem" placeholder="1"></div>
+    </div>
+    <div><label>Prerrequisitos (códigos separados por coma)</label><input class="field-input" id="f_prereq" placeholder="MAT-101, ADM-100"></div>
+    <div><label>Nota de aprobación (opcional)</label><input class="field-input" id="f_grade" placeholder="Ej. 85, B+, 3.5 — déjalo vacío si no aplica"></div>
+    <div class="modal-actions">
+      <button class="btn" data-close>Cancelar</button>
+      <button class="btn primary" id="btnSubjSave">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const I = {
+  home:'🏠', grid:'▦', trend:'📈', layers:'📚', link:'🔗', bar:'📊', swap:'⇄', gear:'⚙'
+};
+document.getElementById('navlist').innerHTML = `
+  <button class="navitem active" data-page="resumen">${I.home} Resumen</button>
+  <button class="navitem" data-page="malla">${I.grid} Malla Curricular</button>
+  <button class="navitem" data-page="simulador">${I.trend} Planificador / Simulador</button>
+  <button class="navitem" data-page="materias">${I.layers} Materias</button>
+  <button class="navitem" data-page="prereq">${I.link} Prerrequisitos</button>
+  <button class="navitem" data-page="stats">${I.bar} Estadísticas</button>
+  <button class="navitem" data-page="io">${I.swap} Exportar / Importar</button>
+  <button class="navitem" data-page="settings">${I.gear} Ajustes</button>
+`;
+
+(function(){
+  const STORAGE_KEY = 'pensumTracker_v2';
+  const STATUS_LABELS = { pendiente:'Pendiente', proxima:'Próxima', cursando:'Cursando', aprobada:'Aprobada' };
+
+  let state = loadState();
+  let editingId = null;
+  let mallaView = 'board';
+  let filterText1 = '', filterStatus1 = 'all', filterText2 = '';
+
+  function loadState(){
+    try{ const raw = localStorage.getItem(STORAGE_KEY); if(raw) return JSON.parse(raw); }catch(e){}
+    return { title:'Mi pensum', subjects:[] };
+  }
+  function saveState(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); renderAll(); }
+  function uid(){ return 'm_' + Math.random().toString(36).slice(2,10); }
+  function byCode(code){ return state.subjects.find(s=>s.code && s.code.toLowerCase()===String(code).toLowerCase()); }
+
+  function isBlocked(s){
+    if(s.status==='aprobada' || s.status==='cursando') return false;
+    if(!s.prereqs || s.prereqs.length===0) return false;
+    return s.prereqs.some(p=>{
+      const dep = byCode(p);
+      return dep && dep.status !== 'aprobada';
+    });
+  }
+  function effStatus(s){ return isBlocked(s) ? 'bloqueada' : s.status; }
+
+  function groupBySemester(list){
+    const groups = {};
+    list.forEach(s=>{ const k=s.semester||'—'; (groups[k]=groups[k]||[]).push(s); });
+    return Object.keys(groups).sort((a,b)=> (isNaN(a)||isNaN(b)) ? String(a).localeCompare(String(b)) : Number(a)-Number(b))
+      .map(k=>({semester:k, subjects:groups[k]}));
+  }
+  function escapeHtml(str){ return String(str==null?'':str).replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+
+  /* ---------- NAV ---------- */
+  document.querySelectorAll('.navitem').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      document.querySelectorAll('.navitem').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      const p = btn.getAttribute('data-page');
+      document.querySelectorAll('.page').forEach(sec=>{
+        sec.classList.toggle('page-hidden', sec.getAttribute('data-page')!==p);
+      });
+      document.getElementById('sidebar').classList.remove('open');
+    });
+  });
+  document.getElementById('menuBtn').onclick = ()=> document.getElementById('sidebar').classList.toggle('open');
+  document.getElementById('themeToggle').onclick = ()=>{
+    document.body.classList.toggle('light');
+    const light = document.body.classList.contains('light');
+    document.getElementById('themeToggle').textContent = light ? '☀️ Claro' : '🌙 Oscuro';
+  };
+
+  /* ---------- RENDER: stat cards ---------- */
+  function computeCounts(){
+    const subs = state.subjects;
+    const total = subs.length;
+    const aprobada = subs.filter(s=>s.status==='aprobada').length;
+    const cursando = subs.filter(s=>s.status==='cursando').length;
+    const proxima = subs.filter(s=>effStatus(s)==='proxima').length;
+    const bloqueada = subs.filter(s=>effStatus(s)==='bloqueada').length;
+    const pendiente = subs.filter(s=>effStatus(s)==='pendiente').length + bloqueada;
+    const totalCredits = subs.reduce((a,s)=>a+(Number(s.credits)||0),0);
+    const doneCredits = subs.filter(s=>s.status==='aprobada').reduce((a,s)=>a+(Number(s.credits)||0),0);
+    return {total,aprobada,cursando,proxima,pendiente,bloqueada,totalCredits,doneCredits};
+  }
+
+  function renderStatRow(){
+    const c = computeCounts();
+    const pct = c.total? Math.round(c.aprobada/c.total*100):0;
+    document.getElementById('statRow').innerHTML = `
+      <div class="stat-card"><div class="top">📚 Materias</div><div class="num">${c.total}</div><div class="lbl">Total en el pensum</div></div>
+      <div class="stat-card aprobada"><div class="top">✅ Aprobadas</div><div class="num">${c.aprobada}</div><div class="lbl">${c.total?Math.round(c.aprobada/c.total*100):0}% del total</div></div>
+      <div class="stat-card cursando"><div class="top">⏳ Cursando</div><div class="num">${c.cursando}</div><div class="lbl">${c.total?Math.round(c.cursando/c.total*100):0}% del total</div></div>
+      <div class="stat-card proxima"><div class="top">➡ Próximas</div><div class="num">${c.proxima}</div><div class="lbl">${c.total?Math.round(c.proxima/c.total*100):0}% del total</div></div>
+      <div class="stat-card pendiente"><div class="top">🔒 Pendientes</div><div class="num">${c.pendiente}</div><div class="lbl">${c.total?Math.round(c.pendiente/c.total*100):0}% del total</div></div>
+    `;
+    document.getElementById('sidePct').textContent = pct+'%';
+    document.getElementById('sideSub').textContent = `${c.aprobada} / ${c.total} materias aprobadas`;
+    const r=40,circ=2*Math.PI*r;
+    document.getElementById('sideRing').setAttribute('stroke-dasharray',circ);
+    document.getElementById('sideRing').setAttribute('stroke-dashoffset', circ-(pct/100)*circ);
+  }
+
+  /* ---------- RENDER: kanban board ---------- */
+  function mallaCardHtml(s){
+    const st = effStatus(s);
+    return `<div class="mcard ${st}" data-id="${s.id}">
+      <div class="code"><span>${escapeHtml(s.code||'')}</span><span>${s.credits||0}cr</span></div>
+      <div class="name">${escapeHtml(s.name)}</div>
+    </div>`;
+  }
+  function renderBoard(targetId, list){
+    const groups = groupBySemester(list);
+    const el = document.getElementById(targetId);
+    if(!el) return;
+    if(groups.length===0){ el.innerHTML=''; return; }
+    el.innerHTML = `<div class="malla-board">${groups.map(g=>{
+      const total = g.subjects.reduce((a,s)=>a+(Number(s.credits)||0),0);
+      return `<div class="sem-col">
+        <h3>Cuatrimestre ${escapeHtml(g.semester)}</h3>
+        ${g.subjects.map(mallaCardHtml).join('')}
+        <div class="credits-total">Total: ${total} créditos</div>
+      </div>`;
+    }).join('')}</div>`;
+    el.querySelectorAll('.mcard').forEach(card=>{
+      card.addEventListener('click', ()=> openEditSubject(card.getAttribute('data-id')));
+    });
+  }
+
+  /* ---------- RENDER: list view ---------- */
+  function listRowHtml(s){
+    const st = effStatus(s);
+    return `<div class="mrow">
+      <span class="dot ${st}"></span>
+      <span class="cell-code">${escapeHtml(s.code||'—')}</span>
+      <span class="cell-name">${escapeHtml(s.name)}${s.prereqs&&s.prereqs.length?`<span class="prereq-tag">Requiere: ${escapeHtml(s.prereqs.join(', '))}</span>`:''}</span>
+      <span class="cell-credits">${s.credits||0} cr</span>
+      <span class="cell-sem">Cuat. ${escapeHtml(s.semester||'—')}</span>
+      <span class="status-grade-wrap">
+        <select class="status-select ${s.status}" data-id="${s.id}">
+          ${Object.entries(STATUS_LABELS).map(([k,v])=>`<option value="${k}" ${s.status===k?'selected':''}>${v}</option>`).join('')}
+        </select>
+        <input type="text" inputmode="decimal" class="grade-input" data-id="${s.id}" placeholder="Nota" value="${escapeHtml(s.grade||'')}" title="Nota de aprobación (opcional)">
+      </span>
+      <button class="icon-btn edit" data-id="${s.id}" title="Editar">✎</button>
+      <button class="icon-btn del" data-id="${s.id}" title="Eliminar">✕</button>
+    </div>`;
+  }
+  function renderList(targetId, list){
+    const el = document.getElementById(targetId);
+    if(!el) return;
+    if(list.length===0){ el.innerHTML = `<div class="empty-mini">No hay materias que coincidan.</div>`; return; }
+    el.innerHTML = `<div class="mlist">
+      <div class="mrow head"><span></span><span>Código</span><span>Nombre</span><span>Créditos</span><span>Cuat.</span><span>Estado</span><span>Nota</span><span></span><span></span></div>
+      ${list.map(listRowHtml).join('')}
+    </div>`;
+    el.querySelectorAll('.status-select').forEach(sel=>{
+      sel.addEventListener('change', ()=>{
+        const s = state.subjects.find(x=>x.id===sel.getAttribute('data-id'));
+        s.status = sel.value; saveState();
+      });
+    });
+    el.querySelectorAll('.grade-input').forEach(inp=>{
+      inp.addEventListener('change', ()=>{
+        const s = state.subjects.find(x=>x.id===inp.getAttribute('data-id'));
+        s.grade = inp.value.trim(); saveState();
+      });
+    });
+    el.querySelectorAll('.icon-btn.edit').forEach(b=> b.addEventListener('click', ()=>openEditSubject(b.getAttribute('data-id'))));
+    el.querySelectorAll('.icon-btn.del').forEach(b=> b.addEventListener('click', ()=>{
+      state.subjects = state.subjects.filter(s=>s.id!==b.getAttribute('data-id')); saveState();
+    }));
+  }
+
+  /* ---------- RESUMEN page ---------- */
+  function renderResumen(){
+    renderStatRow();
+    let list = state.subjects;
+    if(filterStatus1!=='all') list = list.filter(s=>effStatus(s)===filterStatus1);
+    if(filterText1.trim()){
+      const q=filterText1.trim().toLowerCase();
+      list = list.filter(s=> s.name.toLowerCase().includes(q) || (s.code||'').toLowerCase().includes(q) || (s.prereqs||[]).join(' ').toLowerCase().includes(q));
+    }
+    if(state.subjects.length===0){
+      document.getElementById('mallaBoard1').innerHTML = `<div class="empty"><h2>Aún no has cargado tu pensum</h2>
+        <p>Ve a "Exportar / Importar" para pegar tu lista de materias, subir un PDF, o cargar un ejemplo.</p>
+        <div class="actions-row"><button class="btn primary" id="emptyGoIo">Cargar pensum</button></div></div>`;
+      document.getElementById('emptyGoIo').onclick = ()=>document.querySelector('.navitem[data-page="io"]').click();
+    } else {
+      renderBoard('mallaBoard1', list);
+    }
+    // unlock list: pendiente/proxima not blocked
+    const unlocked = state.subjects.filter(s=> (s.status==='pendiente'||s.status==='proxima') && !isBlocked(s));
+    document.getElementById('unlockList').innerHTML = unlocked.length===0
+      ? `<div class="empty-mini">Aún no tienes materias aprobadas. Cuando apruebes materias, aquí se mostrarán las que podrás cursar.</div>`
+      : unlocked.slice(0,8).map(s=>`<div class="unlock-item"><span>${escapeHtml(s.name)}</span><span class="code">${escapeHtml(s.code||'')}</span></div>`).join('');
+    renderMiniStats();
+  }
+
+  function renderMiniStats(){
+    const c = computeCounts();
+    const pct = c.total? Math.round(c.aprobada/c.total*100):0;
+    const r=40,circ=2*Math.PI*r;
+    const segs = [
+      {v:c.aprobada,color:'var(--green)'},{v:c.cursando,color:'var(--amber)'},
+      {v:c.proxima,color:'var(--blue)'},{v:c.pendiente,color:'var(--pink)'}
+    ];
+    let offset=0;
+    const arcs = segs.map(s=>{
+      const frac = c.total? s.v/c.total : 0;
+      const dash = frac*circ;
+      const el = `<circle cx="48" cy="48" r="${r}" fill="none" stroke="${s.color}" stroke-width="10"
+        stroke-dasharray="${dash} ${circ-dash}" stroke-dashoffset="${-offset}"/>`;
+      offset += dash;
+      return el;
+    }).join('');
+    document.getElementById('statsPanelMini').innerHTML = `
+      <div class="donut-wrap">
+        <svg width="96" height="96" viewBox="0 0 96 96" style="transform:rotate(-90deg);flex:0 0 auto;">
+          <circle cx="48" cy="48" r="${r}" fill="none" stroke="var(--surface-2)" stroke-width="10"/>
+          ${arcs}
+        </svg>
+        <div class="donut-legend">
+          <div class="row"><span>🟢 Aprobadas</span><b>${c.aprobada} (${c.total?Math.round(c.aprobada/c.total*100):0}%)</b></div>
+          <div class="row"><span>🟠 Cursando</span><b>${c.cursando} (${c.total?Math.round(c.cursando/c.total*100):0}%)</b></div>
+          <div class="row"><span>🔵 Próximas</span><b>${c.proxima} (${c.total?Math.round(c.proxima/c.total*100):0}%)</b></div>
+          <div class="row"><span>🩷 Pendientes</span><b>${c.pendiente} (${c.total?Math.round(c.pendiente/c.total*100):0}%)</b></div>
+        </div>
+      </div>
+      <div class="mini-stats">
+        <div class="mini-stat"><div class="n">${c.totalCredits}</div><div class="l">Créditos totales</div></div>
+        <div class="mini-stat"><div class="n">${c.doneCredits}</div><div class="l">Créditos aprobados</div></div>
+        <div class="mini-stat"><div class="n">${pct}%</div><div class="l">Avance del pensum</div></div>
+        <div class="mini-stat"><div class="n">${c.bloqueada}</div><div class="l">Bloqueadas por prerrequisito</div></div>
+      </div>`;
+  }
+
+  /* ---------- MALLA page ---------- */
+  function renderMalla(){
+    document.getElementById('mallaBoard2').style.display = mallaView==='board' ? '' : 'none';
+    document.getElementById('mallaList2').style.display = mallaView==='list' ? '' : 'none';
+    renderBoard('mallaBoard2', state.subjects);
+    renderList('mallaList2', state.subjects);
+  }
+  document.getElementById('btnViewBoard').onclick = ()=>{ mallaView='board';
+    document.getElementById('btnViewBoard').classList.add('active'); document.getElementById('btnViewList').classList.remove('active'); renderMalla(); };
+  document.getElementById('btnViewList').onclick = ()=>{ mallaView='list';
+    document.getElementById('btnViewList').classList.add('active'); document.getElementById('btnViewBoard').classList.remove('active'); renderMalla(); };
+
+  /* ---------- MATERIAS page ---------- */
+  function renderMaterias(){
+    let list = state.subjects;
+    if(filterText2.trim()){
+      const q=filterText2.trim().toLowerCase();
+      list = list.filter(s=> s.name.toLowerCase().includes(q) || (s.code||'').toLowerCase().includes(q));
+    }
+    renderList('materiasList', list);
+  }
+
+  /* ---------- PRERREQUISITOS page ---------- */
+  function renderPrereq(){
+    const withPrereq = state.subjects.filter(s=>s.prereqs && s.prereqs.length);
+    const el = document.getElementById('prereqList');
+    if(withPrereq.length===0){ el.innerHTML = `<div class="empty-mini">Ninguna materia tiene prerrequisitos definidos todavía. Edítalos desde "Materias".</div>`; return; }
+    el.innerHTML = `<div class="mlist">${withPrereq.map(s=>{
+      const missing = (s.prereqs||[]).filter(p=>!byCode(p));
+      return `<div class="mrow" style="grid-template-columns:16px 1fr;">
+        <span class="dot ${effStatus(s)}"></span>
+        <span>
+          <strong>${escapeHtml(s.name)}</strong> <span class="cell-code">(${escapeHtml(s.code||'—')})</span>
+          <span class="prereq-tag">Requiere: ${escapeHtml(s.prereqs.join(', '))}${missing.length?` — ⚠ código no encontrado: ${escapeHtml(missing.join(', '))}`:''}</span>
+        </span>
+      </div>`;
+    }).join('')}</div>`;
+  }
+
+  /* ---------- STATS page ---------- */
+  function renderStatsFull(){
+    const groups = groupBySemester(state.subjects);
+    const el = document.getElementById('statsFull');
+    if(state.subjects.length===0){ el.innerHTML = `<div class="empty-mini">Carga tu pensum para ver estadísticas.</div>`; return; }
+    el.innerHTML = `<div class="panel" style="margin-bottom:16px;" id="statsFullMini"></div>
+      <div class="panel"><h3>Avance por cuatrimestre</h3>${groups.map(g=>{
+        const total=g.subjects.length, done=g.subjects.filter(s=>s.status==='aprobada').length;
+        const pct = total? Math.round(done/total*100):0;
+        return `<div style="margin-bottom:12px;">
+          <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px;">
+            <span>Cuatrimestre ${escapeHtml(g.semester)}</span><span style="color:var(--muted)">${done}/${total} · ${pct}%</span>
+          </div>
+          <div style="background:var(--surface-2);border-radius:999px;height:8px;overflow:hidden;">
+            <div style="width:${pct}%;background:var(--accent);height:100%;"></div>
+          </div>
+        </div>`;
+      }).join('')}</div>`;
+    document.getElementById('statsFullMini').innerHTML = document.getElementById('statsPanelMini').innerHTML;
+  }
+
+  /* ---------- SIMULADOR page ---------- */
+  document.getElementById('btnSim').onclick = ()=>{
+    const rate = Math.max(1, Number(document.getElementById('simRate').value)||1);
+    const remaining = state.subjects.filter(s=>s.status!=='aprobada');
+    const cuats = Math.ceil(remaining.length/rate);
+    document.getElementById('simResult').innerHTML = remaining.length===0
+      ? `<div class="big">¡Ya completaste tu pensum! 🎉</div>`
+      : `<div class="big">${cuats} cuatrimestre${cuats===1?'':'s'} más</div>
+         <div style="color:var(--muted);font-size:13px;margin-top:6px;">Para terminar las ${remaining.length} materias que faltan, cursando ${rate} por cuatrimestre.</div>`;
+    let chunks = [];
+    for(let i=0;i<remaining.length;i+=rate) chunks.push(remaining.slice(i,i+rate));
+    document.getElementById('simBreakdown').innerHTML = chunks.map((chunk,idx)=>`
+      <div class="panel" style="margin-bottom:12px;">
+        <h3>Cuatrimestre proyectado ${idx+1}</h3>
+        ${chunk.map(s=>`<div class="unlock-item"><span>${escapeHtml(s.name)}</span><span class="code">${escapeHtml(s.code||'')} · ${s.credits||0}cr</span></div>`).join('')}
+      </div>`).join('');
+  };
+
+  /* ---------- Add/Edit subject modal ---------- */
+  function openOverlay(id){ document.getElementById(id).classList.add('open'); }
+  function closeOverlays(){ document.querySelectorAll('.overlay').forEach(o=>o.classList.remove('open')); editingId=null; }
+  document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click', closeOverlays));
+  document.querySelectorAll('.overlay').forEach(o=> o.addEventListener('click', e=>{ if(e.target===o) closeOverlays(); }));
+
+  function openEditSubject(id){
+    editingId = id;
+    const s = state.subjects.find(x=>x.id===id);
+    document.getElementById('subjModalTitle').textContent = 'Editar materia';
+    document.getElementById('f_code').value = s.code||'';
+    document.getElementById('f_credits').value = s.credits||'';
+    document.getElementById('f_name').value = s.name||'';
+    document.getElementById('f_sem').value = s.semester||'';
+    document.getElementById('f_prereq').value = (s.prereqs||[]).join(', ');
+    document.getElementById('f_grade').value = s.grade||'';
+    openOverlay('addOverlay');
+  }
+  document.getElementById('btnAddSubject').onclick = ()=>{
+    editingId=null;
+    document.getElementById('subjModalTitle').textContent = 'Agregar materia';
+    ['f_code','f_credits','f_name','f_sem','f_prereq','f_grade'].forEach(id=>document.getElementById(id).value='');
+    openOverlay('addOverlay');
+  };
+  document.getElementById('btnSubjSave').onclick = ()=>{
+    const name = document.getElementById('f_name').value.trim();
+    if(!name){ alert('Escribe el nombre de la materia.'); return; }
+    const prereqs = document.getElementById('f_prereq').value.split(',').map(x=>x.trim()).filter(Boolean);
+    const grade = document.getElementById('f_grade').value.trim();
+    if(editingId){
+      const s = state.subjects.find(x=>x.id===editingId);
+      s.code = document.getElementById('f_code').value.trim();
+      s.credits = Number(document.getElementById('f_credits').value)||0;
+      s.name = name;
+      s.semester = document.getElementById('f_sem').value.trim()||'1';
+      s.prereqs = prereqs;
+      s.grade = grade;
+    } else {
+      state.subjects.push({
+        id: uid(), code: document.getElementById('f_code').value.trim(),
+        credits: Number(document.getElementById('f_credits').value)||0, name,
+        semester: document.getElementById('f_sem').value.trim()||'1',
+        prereqs, status:'pendiente', grade
+      });
+    }
+    closeOverlays(); saveState();
+  };
+
+  /* ---------- Export / Import ---------- */
+  function doExport(){
+    const blob = new Blob([JSON.stringify(state,null,2)], {type:'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href=url; a.download='pensum-progreso.json'; a.click();
+    URL.revokeObjectURL(url);
+  }
+  document.getElementById('btnExport1').onclick = doExport;
+  document.getElementById('btnExport2').onclick = doExport;
+  document.getElementById('btnImport1').onclick = ()=>document.querySelector('.navitem[data-page="io"]').click();
+  document.getElementById('btnPrint').onclick = ()=>window.print();
+
+  document.querySelectorAll('.tab-btn').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+      document.querySelectorAll('.tab-pane').forEach(p=>p.classList.remove('active'));
+      btn.classList.add('active');
+      document.querySelector(`[data-pane="${btn.getAttribute('data-tab')}"]`).classList.add('active');
+    });
+  });
+
+  document.getElementById('btnPasteLoad').onclick = ()=>{
+    const raw = document.getElementById('pasteArea').value.trim();
+    if(!raw) return;
+    raw.split('\n').map(l=>l.trim()).filter(Boolean).forEach(line=>{
+      const parts = line.split(';').map(p=>p.trim());
+      if(parts.length<2) return;
+      const [sem, code, name, credits, prereqStr] = parts;
+      state.subjects.push({
+        id: uid(), semester: sem||'1', code: code||'', name: name||'Materia sin nombre',
+        credits: Number(credits)||0, status:'pendiente',
+        prereqs: prereqStr ? prereqStr.split(',').map(x=>x.trim()).filter(Boolean) : []
+      });
+    });
+    document.getElementById('pasteArea').value='';
+    saveState();
+  };
+
+  document.getElementById('fileInput').onchange = (e)=>{
+    const file = e.target.files[0]; if(!file) return;
+    const reader = new FileReader();
+    reader.onload = ()=>{
+      try{
+        const data = JSON.parse(reader.result);
+        if(!Array.isArray(data.subjects)) throw new Error('formato inválido');
+        data.subjects.forEach(s=>{ if(!s.id) s.id=uid(); if(!s.status) s.status='pendiente'; if(!s.prereqs) s.prereqs=[]; });
+        state = { title: data.title||'Mi pensum', subjects: data.subjects };
+        document.getElementById('planTitleInput').value = state.title;
+        saveState();
+      }catch(err){ alert('No se pudo leer el archivo. Debe ser un JSON exportado desde esta herramienta.'); }
+    };
+    reader.readAsText(file);
+  };
+
+  document.getElementById('btnDemoLoad').onclick = ()=>{
+    const demo = [
+      ['1','MAT-101','Matemática I','4',''],['1','COM-101','Comunicación','3',''],
+      ['1','ADM-101','Introducción a la Administración','3',''],['1','ECO-101','Economía','3',''],
+      ['1','ING-101','Inglés I','2',''],
+      ['2','MAT-102','Matemática II','4','MAT-101'],['2','CON-101','Contabilidad I','3',''],
+      ['2','DER-101','Derecho Empresarial','3',''],['2','ECO-102','Microeconomía','3','ECO-101'],
+      ['2','ING-102','Inglés II','2','ING-101'],
+      ['3','EST-101','Estadística I','3','MAT-102'],['3','CON-102','Contabilidad II','3','CON-101'],
+      ['3','MKT-101','Mercadeo','3',''],['3','COM-201','Comercio Internacional','3',''],
+      ['4','FIN-101','Finanzas','3','CON-102'],['4','LOG-101','Logística','3',''],
+      ['4','LEG-101','Legislación Laboral','3','DER-101'],['4','EST-102','Estadística II','2','EST-101']
+    ];
+    demo.forEach(([sem,code,name,credits,prereq])=>{
+      state.subjects.push({id:uid(),semester:sem,code,name,credits:Number(credits),status:'pendiente',
+        prereqs: prereq ? prereq.split(',').map(x=>x.trim()).filter(Boolean) : []});
+    });
+    saveState();
+  };
+
+  /* ---------- PDF import ---------- */
+  if(window['pdfjsLib']) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  const CODE_RE = /\b([A-ZÁÉÍÓÚÑ]{2,5}-?\d{2,4})\b/;
+  const SEM_HEADER_RE = /(cuatrimestre|semestre|trimestre|periodo|per[ií]odo)\s*[:\-]?\s*(\d{1,2})/i;
+  const TRAILING_NUM_RE = /(\d{1,2})\s*(?:cr[eé]d(?:itos)?)?\s*$/i;
+
+  async function extractPdfLines(file){
+    const buf = await file.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({data:buf}).promise;
+    let lines=[];
+    for(let p=1;p<=pdf.numPages;p++){
+      const page = await pdf.getPage(p);
+      const content = await page.getTextContent();
+      const rows = {};
+      content.items.forEach(item=>{
+        const y = Math.round(item.transform[5]);
+        (rows[y]=rows[y]||[]).push(item.str);
+      });
+      Object.keys(rows).sort((a,b)=>b-a).forEach(y=>{
+        const line = rows[y].join(' ').replace(/\s+/g,' ').trim();
+        if(line) lines.push(line);
+      });
+    }
+    return lines;
+  }
+  function parsePensumLines(lines){
+    let currentSem='1'; const parsed=[];
+    lines.forEach(line=>{
+      const semMatch = line.match(SEM_HEADER_RE);
+      if(semMatch && line.length<40){ currentSem=semMatch[2]; return; }
+      const codeMatch = line.match(CODE_RE);
+      if(!codeMatch) return;
+      let rest = line.replace(codeMatch[0],'').trim();
+      let credits='';
+      const cm = rest.match(TRAILING_NUM_RE);
+      if(cm){ credits=cm[1]; rest=rest.slice(0,cm.index).trim(); }
+      rest = rest.replace(/^[\-–—:.\s]+|[\-–—:.\s]+$/g,'');
+      if(!rest) return;
+      parsed.push(`${currentSem}; ${codeMatch[0]}; ${rest}; ${credits||'0'};`);
+    });
+    return parsed;
+  }
+  document.getElementById('pdfInput').onchange = async (e)=>{
+    const file=e.target.files[0]; if(!file) return;
+    const statusEl=document.getElementById('pdfStatus');
+    statusEl.textContent='Leyendo PDF…';
+    try{
+      const lines = await extractPdfLines(file);
+      const parsed = parsePensumLines(lines);
+      if(parsed.length===0){
+        statusEl.textContent='No se detectaron materias automáticamente. Puede ser un PDF escaneado. Prueba "Pegar texto".';
+        return;
+      }
+      document.getElementById('pasteArea').value = parsed.join('\n');
+      statusEl.textContent = `${parsed.length} materias detectadas. Revísalas en "Pegar texto" antes de agregarlas.`;
+      document.querySelector('[data-tab="paste"]').click();
+    }catch(err){
+      statusEl.textContent='No se pudo leer este PDF (puede ser una imagen escaneada sin texto).';
+    }
+  };
+
+  /* ---------- Settings / title / search / filters ---------- */
+  document.getElementById('planTitleInput').addEventListener('input', e=>{
+    state.title = e.target.value; document.getElementById('brandSub').textContent = e.target.value;
+    document.getElementById('settingsTitle').value = e.target.value;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  });
+  document.getElementById('settingsTitle').addEventListener('input', e=>{
+    state.title = e.target.value; document.getElementById('planTitleInput').value = e.target.value;
+    document.getElementById('brandSub').textContent = e.target.value;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  });
+  document.getElementById('searchBox1').addEventListener('input', e=>{ filterText1=e.target.value; renderResumen(); });
+  document.getElementById('filterStatus1').addEventListener('change', e=>{ filterStatus1=e.target.value; renderResumen(); });
+  document.getElementById('searchBox2').addEventListener('input', e=>{ filterText2=e.target.value; renderMaterias(); });
+
+  document.getElementById('btnReset').onclick = doResetConfirm;
+  document.getElementById('btnResetAll').onclick = doResetConfirm;
+  function doResetConfirm(){
+    if(confirm('Esto borrará todas las materias y el progreso guardado en este navegador. ¿Continuar?')){
+      state = { title:'Mi pensum', subjects:[] };
+      document.getElementById('planTitleInput').value = state.title;
+      saveState();
+    }
+  }
+
+  function renderAll(){
+    document.getElementById('planTitleInput').value = state.title||'Mi pensum';
+    document.getElementById('brandSub').textContent = state.title||'Mi pensum';
+    document.getElementById('settingsTitle').value = state.title||'Mi pensum';
+    renderResumen(); renderMalla(); renderMaterias(); renderPrereq(); renderStatsFull();
+  }
+  renderAll();
+})();
+</script>
+</body>
+</html>
